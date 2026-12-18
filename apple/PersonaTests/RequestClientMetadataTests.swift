@@ -71,4 +71,35 @@ struct RequestClientMetadataTests {
         #expect(request.headers[RequestClientMetadata.minHubProtocolHeader] == "1")
         #expect(request.headers[RequestClientMetadata.appBuildHeader] == "9")
     }
+
+    @Test func authorizeAppliesCompatibilityHeadersByDefaultAndHonorsOverrides() {
+        let config = ServerConfig(url: URL(string: "https://hub.example.com")!, token: "fixture-token")
+        var defaultReq = URLRequest(url: URL(string: "wss://hub.example.com/api/v1/extensions/voice/ws")!)
+        config.authorize(&defaultReq)
+        #expect(defaultReq.value(forHTTPHeaderField: "Authorization") == "Bearer fixture-token")
+        #expect(defaultReq.value(forHTTPHeaderField: RequestClientMetadata.headerName) == RequestClientMetadata.current.value)
+        #expect(defaultReq.value(forHTTPHeaderField: RequestClientMetadata.clientProtocolHeader) == String(RequestClientMetadata.clientProtocol))
+        #expect(defaultReq.value(forHTTPHeaderField: RequestClientMetadata.minHubProtocolHeader) == String(RequestClientMetadata.minHubProtocol))
+
+        // Explicit clientMetadata replaces the full header set, including clearing X-Persona-App-Build when nil.
+        var overrideReq = defaultReq
+        let withBuild = RequestClientMetadata(platform: .iOS, surface: .intent, version: "1.2+42")
+        config.authorize(&overrideReq, clientMetadata: withBuild)
+        #expect(overrideReq.value(forHTTPHeaderField: RequestClientMetadata.headerName) == "ios-intent/1.2+42")
+        #expect(overrideReq.value(forHTTPHeaderField: RequestClientMetadata.appBuildHeader) == "42")
+
+        let withoutBuild = RequestClientMetadata(platform: .iOS, surface: .app, version: "1.2")
+        config.authorize(&overrideReq, clientMetadata: withoutBuild)
+        #expect(overrideReq.value(forHTTPHeaderField: RequestClientMetadata.headerName) == "ios-app/1.2")
+        #expect(overrideReq.value(forHTTPHeaderField: RequestClientMetadata.appBuildHeader) == nil)
+        #expect(overrideReq.value(forHTTPHeaderField: RequestClientMetadata.clientProtocolHeader) == "2")
+        #expect(overrideReq.value(forHTTPHeaderField: RequestClientMetadata.minHubProtocolHeader) == "1")
+
+        // Pre-stamped protocol headers are preserved by default authorize(_:).
+        var prestamped = URLRequest(url: URL(string: "https://hub.example.com/api/v1/sessions")!)
+        withBuild.apply(to: &prestamped)
+        config.authorize(&prestamped)
+        #expect(prestamped.value(forHTTPHeaderField: RequestClientMetadata.headerName) == "ios-intent/1.2+42")
+        #expect(prestamped.value(forHTTPHeaderField: RequestClientMetadata.appBuildHeader) == "42")
+    }
 }

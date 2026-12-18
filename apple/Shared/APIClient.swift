@@ -48,11 +48,17 @@ nonisolated struct ServerConfig: Codable, Hashable, Sendable {
         return spkiPin.session
     }
 
-    /// What every request to the hub carries: this device's credential and, to the hub's own address only, its
-    /// Cloudflare Access service token.
-    func authorize(_ request: inout URLRequest) {
+    /// What every request to the hub carries: this device's credential, its client compatibility metadata
+    /// (preserving any protocol declaration already set on the request unless overridden), and, to the hub's own
+    /// address only, its Cloudflare Access service token.
+    func authorize(_ request: inout URLRequest, clientMetadata: RequestClientMetadata? = nil) {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         CloudflareAccess.apply(access, to: &request, hub: url)
+        if let clientMetadata {
+            clientMetadata.apply(to: &request)
+        } else if request.value(forHTTPHeaderField: RequestClientMetadata.clientProtocolHeader) == nil {
+            RequestClientMetadata.current.apply(to: &request)
+        }
     }
 
     /// Demo Mode: the made-up hub inside the app (Persona/App/DemoHub.swift). Its host can never resolve, so nothing

@@ -13,7 +13,7 @@ nonisolated enum HubDictationEndpoint {
 
     static func request(_ api: APIClient) -> URLRequest {
         var req = URLRequest(url: url(api), timeoutInterval: 10)
-        api.config.authorize(&req)
+        api.config.authorize(&req, clientMetadata: api.clientMetadata)
         for (name, value) in api.routing(HubDictationWire.path, [:]) { req.setValue(value, forHTTPHeaderField: name) }
         return req
     }
