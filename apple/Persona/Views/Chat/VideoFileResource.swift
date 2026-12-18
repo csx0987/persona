@@ -32,7 +32,8 @@ nonisolated struct VideoFileSource: Sendable {
         let clientMetadata = api.clientMetadata
         self.init(read: { range, revision in
             var request = URLRequest(url: url, timeoutInterval: 60)
-            config.authorize(&request, clientMetadata: clientMetadata)
+            config.authorize(&request)
+            clientMetadata.apply(to: &request)
             request.setValue("bytes=\(range.lowerBound)-\(range.upperBound - 1)", forHTTPHeaderField: "Range")
             request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
             // If-Range would turn a changed file into a complete 200 response instead of rejecting it.

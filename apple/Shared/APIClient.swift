@@ -49,14 +49,12 @@ nonisolated struct ServerConfig: Codable, Hashable, Sendable {
     }
 
     /// What every request to the hub carries: this device's credential, its client compatibility metadata
-    /// (preserving any protocol declaration already set on the request unless overridden), and, to the hub's own
-    /// address only, its Cloudflare Access service token.
-    func authorize(_ request: inout URLRequest, clientMetadata: RequestClientMetadata? = nil) {
+    /// (preserving any protocol declaration already set on the request), and, to the hub's own address only, its
+    /// Cloudflare Access service token.
+    func authorize(_ request: inout URLRequest) {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         CloudflareAccess.apply(access, to: &request, hub: url)
-        if let clientMetadata {
-            clientMetadata.apply(to: &request)
-        } else if request.value(forHTTPHeaderField: RequestClientMetadata.clientProtocolHeader) == nil {
+        if request.value(forHTTPHeaderField: RequestClientMetadata.clientProtocolHeader) == nil {
             RequestClientMetadata.current.apply(to: &request)
         }
     }
@@ -348,6 +346,13 @@ nonisolated struct APIClient: Sendable {
         c.requestCachePolicy = .reloadIgnoringLocalCacheData
         return URLSession(configuration: c, delegate: HubRedirects.shared, delegateQueue: nil)
     }()
+
+    /// Applies this client's hub credential, Cloudflare Access token (for the hub's own address), and client
+    /// compatibility metadata to a direct request or WebSocket handshake.
+    func authorize(_ request: inout URLRequest) {
+        config.authorize(&request)
+        clientMetadata.apply(to: &request)
+    }
 
     /// Where a request goes: under the hub's address, through its SSH tunnel when the app routes it there
     /// (HubTransport). `direct`: the hub's own address all the same (the probe that asks whether it answers there).

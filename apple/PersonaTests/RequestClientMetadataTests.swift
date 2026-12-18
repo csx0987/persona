@@ -81,15 +81,18 @@ struct RequestClientMetadataTests {
         #expect(defaultReq.value(forHTTPHeaderField: RequestClientMetadata.clientProtocolHeader) == String(RequestClientMetadata.clientProtocol))
         #expect(defaultReq.value(forHTTPHeaderField: RequestClientMetadata.minHubProtocolHeader) == String(RequestClientMetadata.minHubProtocol))
 
-        // Explicit clientMetadata replaces the full header set, including clearing X-Persona-App-Build when nil.
+        // APIClient.authorize replaces the full header set with api.clientMetadata, including clearing X-Persona-App-Build when nil.
+        var client = APIClient(config: config)
         var overrideReq = defaultReq
         let withBuild = RequestClientMetadata(platform: .iOS, surface: .intent, version: "1.2+42")
-        config.authorize(&overrideReq, clientMetadata: withBuild)
+        client.clientMetadata = withBuild
+        client.authorize(&overrideReq)
         #expect(overrideReq.value(forHTTPHeaderField: RequestClientMetadata.headerName) == "ios-intent/1.2+42")
         #expect(overrideReq.value(forHTTPHeaderField: RequestClientMetadata.appBuildHeader) == "42")
 
         let withoutBuild = RequestClientMetadata(platform: .iOS, surface: .app, version: "1.2")
-        config.authorize(&overrideReq, clientMetadata: withoutBuild)
+        client.clientMetadata = withoutBuild
+        client.authorize(&overrideReq)
         #expect(overrideReq.value(forHTTPHeaderField: RequestClientMetadata.headerName) == "ios-app/1.2")
         #expect(overrideReq.value(forHTTPHeaderField: RequestClientMetadata.appBuildHeader) == nil)
         #expect(overrideReq.value(forHTTPHeaderField: RequestClientMetadata.clientProtocolHeader) == "2")
